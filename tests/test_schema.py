@@ -48,7 +48,7 @@ def test_the_answer_view_shows_whatever_columns_the_query_returns() -> None:
 
 def test_the_describe_view_names_the_columns_a_describe_run_returns(tmp_path: Path) -> None:
     schema = json.loads((ROOT / ".actor" / "dataset_schema.json").read_text())
-    assert list(schema["views"])[0] == "overview", "the first view is the default buyers see"
+    assert next(iter(schema["views"])) == "overview", "the first view is the default buyers see"
     csv = tmp_path / "a.csv"
     csv.write_text("a\n1\n")
     engine = Engine(tmp_path / "db", 128)
