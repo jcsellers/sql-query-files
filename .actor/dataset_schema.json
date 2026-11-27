@@ -1,0 +1,21 @@
+{
+  "actorSpecification": 1,
+  "fields": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "type": "object",
+    "description": "One row of the query's answer. Its fields are the query's own columns, so they differ from run to run; a run that was not answered has one item with an error field instead.",
+    "properties": {
+      "error": {"type": "string", "description": "Why the run was not answered (only on a failed run)."},
+      "tables": {"type": "string", "description": "Every table and its columns (only when the query failed)."}
+    },
+    "additionalProperties": true
+  },
+  "views": {
+    "overview": {
+      "title": "Answer",
+      "description": "The query's answer, one row per result row, with your column names.",
+      "transformation": {},
+      "display": {"component": "table"}
+    }
+  }
+}

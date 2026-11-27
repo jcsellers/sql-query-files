@@ -34,3 +34,11 @@ def test_datasets_are_requested_read_only() -> None:
 
 def test_the_store_description_states_the_price_and_the_policy() -> None:
     assert "$5 per 1,000 queries" in ACTOR["description"] and "robots.txt" in ACTOR["description"]
+
+
+def test_the_answer_view_shows_whatever_columns_the_query_returns() -> None:
+    """Columns differ per query, so the view lists none: Apify then shows every field."""
+    schema = json.loads((ROOT / ".actor" / "dataset_schema.json").read_text())
+    assert ACTOR["storages"]["dataset"] == "./dataset_schema.json"
+    assert schema["views"]["overview"]["transformation"] == {}
+    assert schema["fields"]["additionalProperties"] is True
