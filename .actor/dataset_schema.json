@@ -42,10 +42,9 @@
     },
     "describe": {
       "title": "Describe: column statistics",
-      "description": "What a run with no SQL query returns: one row per column of every table.",
+      "description": "Column statistics, as returned by `SUMMARIZE data` (and, with a table column, by a run with no SQL query).",
       "transformation": {
         "fields": [
-          "table",
           "column_name",
           "column_type",
           "count",
