@@ -21,7 +21,7 @@ from typing import Any
 
 import httpx
 
-ACTOR_ID = ""  # Apify's permanent id: survives renaming the Actor
+ACTOR_ID = "3UEgei8IhexPq1EMn"  # Apify's permanent id: survives renaming the Actor
 API = "https://api.apify.com/v2"
 SCHEMA = Path(__file__).resolve().parents[1] / ".actor" / "input_schema.json"
 RUN_TIMEOUT_SECONDS = 300  # Apify's tester gives a run about this long
