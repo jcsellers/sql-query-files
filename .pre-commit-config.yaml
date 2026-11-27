@@ -1,0 +1,34 @@
+# Hooks run the project's own pinned tools through uv, not separately pinned
+# copies. prema_vore's #1740 was a formatter pin drifting from the project's,
+# so a green local run failed CI; local hooks make that drift impossible.
+repos:
+  - repo: local
+    hooks:
+      - id: ruff-check
+        name: ruff check
+        entry: uv run ruff check --fix --exit-non-zero-on-fix
+        language: system
+        types_or: [python, pyi]
+      - id: ruff-format
+        name: ruff format
+        entry: uv run ruff format
+        language: system
+        types_or: [python, pyi]
+      - id: file-size-budget
+        name: 400-line budget per module
+        entry: scripts/check_file_size.sh
+        language: script
+        files: ^(src|scripts)/.*\.py$
+      - id: ban-pyright-ignore-in-src
+        name: no pyright ignores in src/
+        language: pygrep
+        entry: '#\s*pyright:\s*ignore'
+        files: ^src/
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: check-json
+      - id: check-yaml
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+      - id: detect-private-key

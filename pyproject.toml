@@ -1,0 +1,66 @@
+[project]
+name = "sql-query-files"
+version = "0.1.0"
+description = "Apify actor: run SQL over CSV, Excel, JSON and Parquet files and Apify datasets"
+readme = "README.md"
+authors = [
+    { name = "Claude", email = "noreply@anthropic.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "apify>=4.3.0",
+    "duckdb>=2.0.1",
+    "httpx>=0.28.1",
+    "openpyxl>=3.1.5",
+    "protego>=0.7.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.11.32,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pip-audit>=2.10.1",
+    "pre-commit>=4.7.0",
+    "pyright>=1.1.414",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.6",
+]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra -q"
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "S", "T20", "RUF", "ASYNC"]
+ignore = ["S101"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S", "T20"]
+# Building SQL from strings is the product: identifiers are quoted with engine.quote,
+# and the buyer's own SQL runs only after Engine.lock() has turned off file and network access.
+"src/sql_query_files/engine.py" = ["S608"]
+"src/sql_query_files/run.py" = ["S608"]
+"scripts/**" = ["T20", "ASYNC240"]
+
+[tool.pyright]
+include = ["src"]
+typeCheckingMode = "strict"
+pythonVersion = "3.12"
+
+[tool.coverage.run]
+source = ["src"]
+omit = ["src/sql_query_files/main.py", "src/sql_query_files/__main__.py"]
+
+[tool.uv.build-backend]
+module-name = "sql_query_files"

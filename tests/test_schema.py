@@ -1,0 +1,36 @@
+"""The input schema and actor.json describe what the code does."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from sql_query_files.formats import FORMATS
+from sql_query_files.run import DEFAULT_ROWS, MAX_ROWS, MAX_SOURCES, parse_input
+
+ROOT = Path(__file__).resolve().parents[1]
+INPUT = json.loads((ROOT / ".actor" / "input_schema.json").read_text())
+ACTOR = json.loads((ROOT / ".actor" / "actor.json").read_text())
+
+
+def test_input_defaults_match_the_code() -> None:
+    rows = INPUT["properties"]["maxRows"]
+    assert (rows["default"], rows["maximum"]) == (DEFAULT_ROWS, MAX_ROWS)
+    assert INPUT["properties"]["fileFormat"]["enum"] == ["auto", *FORMATS]
+    assert MAX_SOURCES >= 2
+
+
+def test_the_prefill_is_a_valid_input() -> None:
+    prefill = {k: v["prefill"] for k, v in INPUT["properties"].items() if "prefill" in v}
+    params = parse_input(prefill)
+    assert params.files and params.query
+
+
+def test_datasets_are_requested_read_only() -> None:
+    """Under limited permissions the run may read only the datasets the buyer picks."""
+    datasets = INPUT["properties"]["datasets"]
+    assert (datasets["resourceType"], datasets["resourcePermissions"]) == ("dataset", ["READ"])
+
+
+def test_the_store_description_states_the_price_and_the_policy() -> None:
+    assert "$5 per 1,000 queries" in ACTOR["description"] and "robots.txt" in ACTOR["description"]

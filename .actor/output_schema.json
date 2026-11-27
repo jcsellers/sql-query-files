@@ -1,0 +1,18 @@
+{
+  "actorOutputSchemaVersion": 1,
+  "title": "SQL query output",
+  "properties": {
+    "results": {
+      "type": "string",
+      "title": "Answer rows",
+      "description": "The query's result, one dataset item per row. A failed run has one item with an error field instead.",
+      "template": "{{links.apiDefaultDatasetUrl}}/items"
+    },
+    "result": {
+      "type": "string",
+      "title": "Result details",
+      "description": "Outcome, column names and types, whether rows were cut off, every table's columns, and what was charged.",
+      "template": "{{links.apiDefaultKeyValueStoreUrl}}/records/RESULT"
+    }
+  }
+}

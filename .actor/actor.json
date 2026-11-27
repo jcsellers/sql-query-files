@@ -1,0 +1,12 @@
+{
+  "actorSpecification": 1,
+  "name": "sql-query-files",
+  "title": "SQL Query on CSV, Excel, JSON & Datasets",
+  "description": "Ask a question of any data file with SQL and get back only the answer. CSV, Excel, JSON, Parquet and Apify datasets; joins across files. Saves AI agents tokens and math mistakes. Failed queries are free. Compliant: honours robots.txt, no proxies. $5 per 1,000 queries.",
+  "version": "0.1",
+  "buildTag": "latest",
+  "minMemoryMbytes": 1024,
+  "input": "./input_schema.json",
+  "dockerfile": "./Dockerfile",
+  "output": "./output_schema.json"
+}

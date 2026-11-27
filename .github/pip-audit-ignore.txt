@@ -1,0 +1,2 @@
+# One advisory ID per line, each with a reason and a date, e.g.:
+# GHSA-xxxx-xxxx-xxxx  # not reachable: we never call the affected API (2026-11-19)

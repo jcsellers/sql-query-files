@@ -1,0 +1,10 @@
+*.pyc
+.coverage
+.env
+.pytest_cache/
+.ruff_cache/
+.venv/
+__pycache__/
+canary.md
+dist/
+storage/

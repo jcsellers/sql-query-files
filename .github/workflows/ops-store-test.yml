@@ -1,0 +1,43 @@
+name: ops-store-test
+
+# Daily: run the published Actor on Apify with its default input under limited
+# permissions, the way Apify's own tester does, and alert before Apify labels it
+# Under maintenance. One open issue labelled store-test while it fails.
+on:
+  schedule:
+    - cron: "47 14 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  store-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - run: uv sync --frozen
+      - id: check
+        env:
+          APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
+        run: |
+          set +e
+          uv run python scripts/store_test.py --report store-test.md
+          code=$?
+          echo "ok=$([ "$code" = 0 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          cat store-test.md >> "$GITHUB_STEP_SUMMARY"
+          exit 0
+      - uses: ./.github/actions/alert
+        with:
+          label: store-test
+          ok: ${{ steps.check.outputs.ok }}
+          title: "Store test: the published Actor fails on Apify"
+          body-file: store-test.md
+          label-description: "Raised by ops-store-test when the published Actor fails as Apify's tester would see it"

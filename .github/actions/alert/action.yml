@@ -1,0 +1,68 @@
+name: Alert issue
+description: >-
+  One open issue per label while something is wrong, closed when it is not.
+  A scheduled job that fails in a run nobody opens is indistinguishable from a
+  job that never ran, so every scheduled workflow reports through this action
+  instead of through a red tick. The calling job needs `issues: write`.
+
+inputs:
+  label:
+    description: Label identifying the alert. At most one open issue carries it.
+    required: true
+  ok:
+    description: "'true' closes the open issue (the problem is gone); 'false' opens or updates it."
+    required: true
+  title:
+    description: Issue title. Required when ok is 'false'.
+    required: false
+    default: ""
+  body-file:
+    description: Markdown file used as the issue body. Required when ok is 'false'.
+    required: false
+    default: ""
+  label-description:
+    description: Description given to the label if it has to be created.
+    required: false
+    default: "Raised by a scheduled workflow; closed automatically when it recovers"
+  run-url:
+    description: Link back to the run that produced this report.
+    required: false
+    default: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+  token:
+    description: Token used for the issue calls.
+    required: false
+    default: ${{ github.token }}
+
+runs:
+  using: composite
+  steps:
+    - name: Open, update or close the alert issue
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        LABEL: ${{ inputs.label }}
+        OK: ${{ inputs.ok }}
+        TITLE: ${{ inputs.title }}
+        BODY_FILE: ${{ inputs.body-file }}
+        LABEL_DESCRIPTION: ${{ inputs.label-description }}
+        RUN_URL: ${{ inputs.run-url }}
+      run: |
+        set -euo pipefail
+        gh label create "$LABEL" --color D93F0B --description "$LABEL_DESCRIPTION" 2>/dev/null || true
+        OPEN=$(gh issue list --label "$LABEL" --state open --json number --jq '.[0].number // empty')
+        if [ "$OK" = "true" ]; then
+          if [ -n "$OPEN" ]; then
+            gh issue close "$OPEN" --comment "Resolved: ${RUN_URL}"
+          fi
+          exit 0
+        fi
+        if [ -z "$TITLE" ] || [ ! -s "$BODY_FILE" ]; then
+          echo "::error::alert: a failing report needs a title and a non-empty body file"
+          exit 1
+        fi
+        if [ -n "$OPEN" ]; then
+          gh issue edit "$OPEN" --title "$TITLE" --body-file "$BODY_FILE"
+          gh issue comment "$OPEN" --body "Still failing on $(date -u +%F): ${RUN_URL}"
+        else
+          gh issue create --label "$LABEL" --title "$TITLE" --body-file "$BODY_FILE"
+        fi

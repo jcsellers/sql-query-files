@@ -1,0 +1,79 @@
+name: ops-dependency-audit
+
+# New advisories are published without any commit here, so CI alone can be
+# clean on Friday and wrong on Monday. This audits the LOCKED environment every
+# week and keeps one open issue, labelled dependency-audit, while anything is
+# vulnerable and not listed in .github/pip-audit-ignore.txt. It closes itself
+# when the audit is clean again. Adapted from prema_vore.
+
+on:
+  schedule:
+    - cron: "23 9 * * 1"  # Mondays 09:23 UTC
+  workflow_dispatch:
+
+concurrency:
+  group: ops-dependency-audit
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  issues: write
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  audit:
+    name: pip-audit (locked environment)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - run: uv sync --locked
+
+      - name: pip-audit
+        id: audit
+        run: |
+          IGNORES=$(sed -e 's/#.*//' -e '/^[[:space:]]*$/d' .github/pip-audit-ignore.txt | awk '{print "--ignore-vuln " $1}')
+          status=0
+          # $IGNORES is deliberately unquoted: it is a list of flags.
+          uv run pip-audit --skip-editable $IGNORES > audit.txt 2>&1 || status=$?
+          cat audit.txt
+          {
+            echo "# Dependency audit: vulnerable packages in uv.lock"
+            echo
+            echo "pip-audit exited $status against the locked environment on $(date -u +%F)."
+            echo
+            echo '```'
+            head -n 40 audit.txt
+            echo '```'
+            echo
+            echo "Fix by upgrading the package and running \`uv lock\` (a Dependabot PR may already do it), or accept it with a reason in .github/pip-audit-ignore.txt."
+          } > audit-report.md
+          echo "title=Dependency audit: vulnerable packages in uv.lock" >> "$GITHUB_OUTPUT"
+          if [ "$status" -eq 0 ]; then echo "clean=true" >> "$GITHUB_OUTPUT"; else echo "clean=false" >> "$GITHUB_OUTPUT"; fi
+          cat audit-report.md >> "$GITHUB_STEP_SUMMARY"
+
+      # A job that dies before reporting must still be heard.
+      - name: Describe a job that failed before the audit ran
+        id: broken
+        if: always() && steps.audit.outputs.clean == ''
+        run: |
+          {
+            echo "# Dependency audit: the audit job failed before it could report"
+            echo
+            echo "Nothing was audited. Open the run and read the failing step."
+          } > audit-report.md
+          echo "title=Dependency audit: the audit job failed before it could report" >> "$GITHUB_OUTPUT"
+
+      - name: Open, update or close the alert issue
+        if: always()
+        uses: ./.github/actions/alert
+        with:
+          label: dependency-audit
+          label-description: Weekly pip-audit found a vulnerable dependency (ops-dependency-audit.yml)
+          ok: ${{ steps.audit.outputs.clean == 'true' }}
+          title: ${{ steps.audit.outputs.title || steps.broken.outputs.title }}
+          body-file: audit-report.md

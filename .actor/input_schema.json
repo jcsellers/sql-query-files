@@ -1,0 +1,45 @@
+{
+  "title": "SQL Query on CSV, Excel, JSON & Datasets",
+  "type": "object",
+  "schemaVersion": 1,
+  "properties": {
+    "files": {
+      "title": "Files",
+      "type": "array",
+      "description": "Links to the data files to query: CSV or TSV, JSON or JSON Lines, Parquet, or Excel (.xlsx). Gzipped CSV and JSON work too. Each file becomes a table: t1, t2, ... in this order, plus a name from the file name (sales.csv is also `sales`). The first table is also `data`. Each sheet of a workbook is its own table.",
+      "editor": "stringList",
+      "prefill": ["https://raw.githubusercontent.com/jcsellers/sql-query-files/main/samples/orders.csv"]
+    },
+    "datasets": {
+      "title": "Apify datasets",
+      "type": "array",
+      "description": "Apify datasets to query, for example the output of another Actor's run. They become tables after the files, in this order.",
+      "resourceType": "dataset",
+      "resourcePermissions": ["READ"]
+    },
+    "query": {
+      "title": "SQL query",
+      "type": "string",
+      "description": "The question, in SQL (DuckDB dialect: standard SQL plus extras such as GROUP BY ALL and PIVOT). Leave it empty to get every column's type and summary statistics instead, a cheap first look before writing a query.",
+      "editor": "textarea",
+      "prefill": "SELECT region, strftime(order_date, '%Y-%m') AS month, sum(units * unit_price) AS revenue\nFROM data\nGROUP BY ALL\nORDER BY region, month"
+    },
+    "maxRows": {
+      "title": "Max rows",
+      "type": "integer",
+      "description": "The most result rows to deliver. The summary says when there were more.",
+      "default": 1000,
+      "minimum": 1,
+      "maximum": 10000
+    },
+    "fileFormat": {
+      "title": "File format",
+      "type": "string",
+      "description": "How to read the files. Auto works from the file name, then the server's content type, then the file's first bytes; set it when a link has no extension and the guess is wrong.",
+      "editor": "select",
+      "enum": ["auto", "csv", "json", "parquet", "xlsx"],
+      "enumTitles": ["Auto", "CSV / TSV", "JSON / JSON Lines", "Parquet", "Excel (.xlsx)"],
+      "default": "auto"
+    }
+  }
+}
