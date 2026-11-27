@@ -5,8 +5,10 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from sql_query_files.engine import Engine
 from sql_query_files.formats import FORMATS
-from sql_query_files.run import DEFAULT_ROWS, MAX_ROWS, MAX_SOURCES, parse_input
+from sql_query_files.models import SourceStatus, Table
+from sql_query_files.run import DEFAULT_ROWS, MAX_ROWS, MAX_SOURCES, describe_sql, parse_input
 
 ROOT = Path(__file__).resolve().parents[1]
 INPUT = json.loads((ROOT / ".actor" / "input_schema.json").read_text())
@@ -42,3 +44,17 @@ def test_the_answer_view_shows_whatever_columns_the_query_returns() -> None:
     assert ACTOR["storages"]["dataset"] == "./dataset_schema.json"
     assert schema["views"]["overview"]["transformation"] == {}
     assert schema["fields"]["additionalProperties"] is True
+
+
+def test_the_describe_view_names_the_columns_a_describe_run_returns(tmp_path: Path) -> None:
+    schema = json.loads((ROOT / ".actor" / "dataset_schema.json").read_text())
+    assert list(schema["views"])[0] == "overview", "the first view is the default buyers see"
+    csv = tmp_path / "a.csv"
+    csv.write_text("a\n1\n")
+    engine = Engine(tmp_path / "db", 128)
+    rows, columns = engine.load("t1", csv, "csv")
+    engine.lock()
+    sql = describe_sql([Table("t1", "x", SourceStatus.LOADED, rows=rows, columns=columns)])
+    returned = set(engine.query(sql, 10, 30).rows[0])
+    engine.close()
+    assert set(schema["views"]["describe"]["transformation"]["fields"]) <= returned
