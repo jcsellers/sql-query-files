@@ -1,14 +1,14 @@
 # SQL Query on CSV, Excel, JSON & Datasets
 
+Give it one or more data files, or Apify datasets, and a question in SQL. It
+gives back **only the answer**: a few exact rows instead of the whole file.
+
 > **Compliance-friendly by design.** Files on websites are read only where the
 > site's robots.txt allows any bot, under the actor's own name: no proxies, no
 > logins, no CAPTCHA solving, no stealth. Your SQL runs in a locked database
 > that cannot open any other file or reach the network. Anything that refuses
 > it is reported and never charged. The *Data access policy* further down this
 > page is written for legal and procurement reviews.
-
-Give it one or more data files, or Apify datasets, and a question in SQL. It
-gives back **only the answer**: a few exact rows instead of the whole file.
 
 - **For AI agents:** an agent that loads a 50,000-row spreadsheet into its
   context spends a fortune in tokens and still gets the totals wrong. This
@@ -21,12 +21,32 @@ gives back **only the answer**: a few exact rows instead of the whole file.
 - **Joins across files:** ask one question of a sales export, a price list and
   another Actor's output together.
 
+## Quick start
+
+1. Paste links to your files into **Files**, or pick Apify datasets.
+2. Leave **SQL query** empty and run, to see every column's type and statistics.
+3. Write your question in SQL using those columns and run again: you get only the answer rows.
+
+## Who uses it
+
+- **AI agents** that would otherwise load a whole spreadsheet into their context and still get the totals wrong.
+- **Workflow builders** in n8n, Make and Zapier who need to filter, total or join data between steps without code.
+- **Apify users** summarising another actor's output: totals by store, counts by company, changes by day.
+- **Analysts** joining a few CSV or Excel files without a database.
+
 ## What you pay for
 
 | Event | Price | When |
 |---|---|---|
 | `query` | **$0.005** ($5 per 1,000) | A query answered. A describe run (no SQL) counts as one. |
 | `extra-data` | $0.005 | Each started 100 MB of input above the first 100 MB. |
+
+What that looks like in practice:
+
+- One question about a 50,000-row spreadsheet: **half a cent**.
+- An agent asking 20 questions a day: **about $3 a month**.
+
+Apify's paid plans get these prices with a discount.
 
 The first 100 MB of input is included, so almost every query costs exactly
 half a cent. **Never charged:**
@@ -146,3 +166,22 @@ on every change.
 6. **Polite pace.** Each file is one request; retries after errors are capped.
 7. **Your data.** Files are processed in the run's temporary storage, deleted
    when the run ends. Results go to your own Apify storage; we keep no copy.
+
+## FAQ
+
+**Which SQL does it speak?** DuckDB's, which is standard SQL plus
+conveniences such as `GROUP BY ALL`, `PIVOT` and `QUALIFY`.
+
+**Is my data kept?** No. Files are read into the run's temporary storage,
+which is deleted when the run ends; the answer goes to your own Apify storage.
+
+**How do I get the results into Google Sheets, Slack or my CRM?** Use Apify's
+integrations on the saved task (Google Sheets, Slack, email, Zapier, Make, or a
+webhook to your own system), or download the dataset as CSV, Excel or JSON.
+
+**Can I run it from code or an AI agent?** Yes: through Apify's API and client
+libraries, or as a tool from Apify's MCP server, so agents in Claude, Cursor
+and other MCP clients can call it directly.
+
+**Is there a free way to try it?** Apify's free plan includes monthly usage
+credit, which covers a good-sized trial run of this actor.
