@@ -118,6 +118,26 @@ and the run's status message starts with "Not charged".
 Values come back as plain JSON: dates and timestamps as ISO 8601 text,
 decimals as numbers, lists and structs as JSON arrays and objects.
 
+## Use it from Claude, Cursor or any MCP client
+
+Add this Actor as a tool through Apify's MCP server, and your assistant can
+query a CSV, Excel or JSON file with SQL and get back only the answer, on its own:
+
+```json
+{
+  "mcpServers": {
+    "apify": {
+      "url": "https://mcp.apify.com?tools=fabricable_steel/sql-query-files"
+    }
+  }
+}
+```
+
+It appears as the tool `fabricable_steel--sql-query-files`. Sign in with Apify when
+asked (or add an `Authorization: Bearer <your Apify token>` header). To keep
+Apify's general Store search and docs tools as well, use
+`?tools=actors,docs,fabricable_steel/sql-query-files`.
+
 ## For AI agents
 
 Call it from Apify's MCP server or any tool-calling agent. A good pattern:
