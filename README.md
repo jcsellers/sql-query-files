@@ -1,5 +1,3 @@
-# SQL Query on CSV, Excel, JSON & Datasets
-
 Give it one or more data files, or Apify datasets, and a question in SQL. It
 gives back **only the answer**: a few exact rows instead of the whole file.
 
@@ -34,7 +32,7 @@ gives back **only the answer**: a few exact rows instead of the whole file.
 - **Apify users** summarising another actor's output: totals by store, counts by company, changes by day.
 - **Analysts** joining a few CSV or Excel files without a database.
 
-## What you pay for
+## Pricing: what you pay for
 
 | Event | Price | When |
 |---|---|---|

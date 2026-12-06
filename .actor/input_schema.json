@@ -8,14 +8,18 @@
       "type": "array",
       "description": "Links to the data files to query: CSV or TSV, JSON or JSON Lines, Parquet, or Excel (.xlsx). Gzipped CSV and JSON work too. Each file becomes a table: t1, t2, ... in this order, plus a name from the file name (sales.csv is also `sales`). The first table is also `data`. Each sheet of a workbook is its own table.",
       "editor": "stringList",
-      "prefill": ["https://raw.githubusercontent.com/jcsellers/sql-query-files/main/samples/orders.csv"]
+      "prefill": [
+        "https://raw.githubusercontent.com/jcsellers/sql-query-files/main/samples/orders.csv"
+      ]
     },
     "datasets": {
       "title": "Apify datasets",
       "type": "array",
       "description": "Apify datasets to query, for example the output of another Actor's run. They become tables after the files, in this order.",
       "resourceType": "dataset",
-      "resourcePermissions": ["READ"]
+      "resourcePermissions": [
+        "READ"
+      ]
     },
     "query": {
       "title": "SQL query",
@@ -37,9 +41,22 @@
       "type": "string",
       "description": "How to read the files. Auto works from the file name, then the server's content type, then the file's first bytes; set it when a link has no extension and the guess is wrong.",
       "editor": "select",
-      "enum": ["auto", "csv", "json", "parquet", "xlsx"],
-      "enumTitles": ["Auto", "CSV / TSV", "JSON / JSON Lines", "Parquet", "Excel (.xlsx)"],
+      "enum": [
+        "auto",
+        "csv",
+        "json",
+        "parquet",
+        "xlsx"
+      ],
+      "enumTitles": [
+        "Auto",
+        "CSV / TSV",
+        "JSON / JSON Lines",
+        "Parquet",
+        "Excel (.xlsx)"
+      ],
       "default": "auto"
     }
-  }
+  },
+  "required": []
 }
