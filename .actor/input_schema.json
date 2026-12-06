@@ -58,11 +58,32 @@
       "description": "Dedupe only: ANN@x.com and ' ann@x.com' count as the same key.",
       "default": false
     },
+    "keep": {
+      "title": "Which row to keep",
+      "type": "string",
+      "editor": "select",
+      "enum": [
+        "first",
+        "last"
+      ],
+      "enumTitles": [
+        "The first (sources in the order given)",
+        "The last (for example the newest run, listed last)"
+      ],
+      "default": "first",
+      "description": "Dedupe only: which row of each key stays. Rows stay in their original order either way."
+    },
     "outputFields": {
       "title": "Output columns",
       "type": "array",
       "editor": "stringList",
       "description": "Merge and dedupe: deliver only these columns, in this order. Leave empty for every column."
+    },
+    "addSource": {
+      "title": "Add a _source column",
+      "type": "boolean",
+      "default": false,
+      "description": "Merge and dedupe: each row gets _source, the dataset ID or file link it came from (with the sheet name for Excel)."
     },
     "maxRows": {
       "title": "Max rows",

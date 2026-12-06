@@ -28,7 +28,7 @@ from sql_query_files.deadline import RESERVE_SECONDS
 from sql_query_files.engine import Engine, QueryError, QueryTimeout, Result, quote
 from sql_query_files.formats import FORMATS
 from sql_query_files.models import InputError, Outcome, SourceStatus, Table
-from sql_query_files.operations import RESULT, OperationError, Plan, prepare
+from sql_query_files.operations import RESULT, Choices, OperationError, Plan, prepare
 from sql_query_files.sources import (
     Fetched,
     Loaded,
@@ -71,6 +71,8 @@ class RunInput:
     dedupe_by: tuple[str, ...] = ()
     ignore_case: bool = False
     fields: tuple[str, ...] = ()
+    keep_last: bool = False
+    add_source: bool = False
 
 
 def _strings(raw: Any, name: str) -> list[str]:
@@ -115,6 +117,9 @@ def parse_input(raw: dict[str, Any] | None) -> RunInput:
         raise InputError(f"operation must be one of {', '.join(OPERATIONS)}")
     dedupe_by = _strings(data.get("dedupeBy"), "dedupeBy")
     fields = _strings(data.get("outputFields"), "outputFields")
+    keep = str(data.get("keep") or "first").lower()
+    if keep not in ("first", "last"):
+        raise InputError("keep must be first or last")
     if operation == "query" and (dedupe_by or fields):
         raise InputError(
             "Dedupe by and Output columns are for the merge and dedupe operations; use SQL instead"
@@ -131,6 +136,8 @@ def parse_input(raw: dict[str, Any] | None) -> RunInput:
         tuple(dedupe_by),
         bool(data.get("ignoreCase")),
         tuple(fields),
+        keep == "last",
+        bool(data.get("addSource")),
     )
 
 
@@ -326,6 +333,15 @@ async def _charge(sink: Sink, summary: Summary, rows: int) -> bool:
     return True
 
 
+def _source_labels(tables: list[Table]) -> tuple[str, ...]:
+    """The dataset or file each table came from; sheets of one workbook add their table name."""
+    shared = {t.source for t in tables if sum(1 for o in tables if o.source == t.source) > 1}
+    return tuple(
+        f"{t.source}#{t.aliases[-1] if t.aliases else t.name}" if t.source in shared else t.source
+        for t in tables
+    )
+
+
 async def _operate(
     params: RunInput,
     sink: Sink,
@@ -336,18 +352,19 @@ async def _operate(
 ) -> Summary:
     """Merge or dedupe every table, then deliver every row."""
     summary.operation = params.operation
-    names = [t.name for t in summary.tables if t.columns]
+    loaded = [t for t in summary.tables if t.columns]
+    choices = Choices(
+        dedupe=params.operation == "dedupe",
+        dedupe_by=params.dedupe_by,
+        normalize=params.ignore_case,
+        keep_last=params.keep_last,
+        fields=params.fields,
+        sources=_source_labels(loaded) if params.add_source else None,
+    )
     started = asyncio.get_running_loop().time()
     try:
         plan: Plan = await asyncio.to_thread(
-            prepare,
-            engine,
-            names,
-            params.operation == "dedupe",
-            list(params.dedupe_by),
-            params.ignore_case,
-            list(params.fields),
-            limit_seconds,
+            prepare, engine, [t.name for t in loaded], choices, limit_seconds
         )
     except OperationError as exc:
         return await _fail(sink, summary, Outcome.QUERY_ERROR, str(exc), tables_hint(summary.tables))

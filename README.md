@@ -103,7 +103,11 @@ To merge and dedupe:
   not a duplicate of another empty email.
 - **Ignore case and spaces in keys:** `ANN@x.com` and ` ann@x.com` are the
   same key. The row delivered keeps its original text.
+- **Which row to keep:** the first of each key (the default) or the last, for
+  example the newest run when it is listed last. Rows keep their original
+  order either way.
 - **Output columns:** deliver only these columns, in this order.
+- **Add a `_source` column:** each row says which dataset or file it came from.
 
 To ask a question in SQL:
 
@@ -241,9 +245,10 @@ sources whose columns differ, dedupe on a normalised key, pick the columns,
 and, when that is not enough, answer any question in SQL over the same data:
 counts per company, the newest row per URL, a join with a price list.
 
-**Which row does dedupe keep?** The first: sources in the order you gave them,
-rows in their own order. To keep the newest instead, list the newest run first,
-or use SQL with `QUALIFY row_number() OVER (PARTITION BY url ORDER BY date DESC) = 1`.
+**Which row does dedupe keep?** The first by default: sources in the order you
+gave them, rows in their own order. Set **Which row to keep** to *last* to keep
+the latest instead, or use SQL to choose by a date column:
+`QUALIFY row_number() OVER (PARTITION BY url ORDER BY scraped_at DESC) = 1`.
 
 **Which SQL does it speak?** DuckDB's, which is standard SQL plus
 conveniences such as `GROUP BY ALL`, `PIVOT` and `QUALIFY`.

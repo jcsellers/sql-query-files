@@ -348,3 +348,21 @@ def test_operations_are_checked() -> None:
         parse_input({"files": [SALES], "dedupeBy": ["email"]})
     params = parse_input({"files": [SALES], "operation": "Dedupe", "dedupeBy": "email", "ignoreCase": True})
     assert (params.operation, params.dedupe_by, params.ignore_case) == ("dedupe", ("email",), True)
+
+
+async def test_keep_last_keeps_the_latest_row_of_each_key_in_place(tmp_path: Path) -> None:
+    reader, sink = FakeReader({CRM: CRM_CSV, SHOP: SHOP_CSV}), FakeSink()
+    params = op("dedupe", CRM, SHOP, dedupeBy=["email"], ignoreCase=True, keep="last")
+    await go(params, reader, sink, tmp_path)
+    assert [r["name"] or r["city"] for r in sink.rows] == ["Bob", "No email", "Rome", "Oslo", "Nowhere"]
+    with pytest.raises(InputError, match="first or last"):
+        parse_input({"files": [CRM], "operation": "dedupe", "keep": "middle"})
+
+
+async def test_add_source_names_the_file_or_sheet_of_each_row(tmp_path: Path) -> None:
+    reader, sink = FakeReader({CRM: CRM_CSV, SHOP: SHOP_CSV}), FakeSink()
+    await go(op("merge", CRM, SHOP, addSource=True), reader, sink, tmp_path)
+    assert [r["_source"] for r in sink.rows] == [CRM] * 3 + [SHOP] * 3
+    dedup = FakeSink()
+    await go(op("dedupe", CRM, CRM, addSource=True), FakeReader({CRM: CRM_CSV}), dedup, tmp_path / "d")
+    assert len(dedup.rows) == 3, "the source column is not part of the whole-row key"
