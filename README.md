@@ -1,5 +1,8 @@
-Give it one or more data files, or Apify datasets, and a question in SQL. It
-gives back **only the answer**: a few exact rows instead of the whole file.
+Merge Apify datasets and CSV, Excel or JSON files into one, remove the
+duplicates, or ask them a question in SQL. Merge and dedupe need **no SQL**:
+pick the sources and the column that makes two rows the same (an email, a URL,
+a product ID), and every row comes back once. With SQL you get back **only the
+answer**: a few exact rows instead of the whole file.
 
 > **Compliance-friendly by design.** Files on websites are read only where the
 > site's robots.txt allows any bot, under the actor's own name: no proxies, no
@@ -8,6 +11,10 @@ gives back **only the answer**: a few exact rows instead of the whole file.
 > it is reported and never charged. The *Data access policy* further down this
 > page is written for legal and procurement reviews.
 
+- **Merge and dedupe without code:** combine the runs of a scraper into one
+  list, stack exports whose columns differ (a column one source lacks is left
+  empty), and keep the first row for each email, URL or ID. Optional: ignore
+  case and spaces in the key, and keep only the columns you name.
 - **For AI agents:** an agent that loads a 50,000-row spreadsheet into its
   context spends a fortune in tokens and still gets the totals wrong. This
   hands it the totals, computed by a real database, for half a cent.
@@ -21,6 +28,14 @@ gives back **only the answer**: a few exact rows instead of the whole file.
 
 ## Quick start
 
+**Merge and dedupe:**
+
+1. Pick Apify datasets (for example several runs of the same scraper), or paste file links.
+2. Set **What to do** to *Merge and remove duplicates* and **Dedupe by** to the column that identifies a row, such as `url` or `email`.
+3. Run. Every row comes back once, in the order the sources were given.
+
+**Ask a question in SQL:**
+
 1. Paste links to your files into **Files**, or pick Apify datasets.
 2. Leave **SQL query** empty and run, to see every column's type and statistics.
 3. Write your question in SQL using those columns and run again: you get only the answer rows.
@@ -29,6 +44,7 @@ gives back **only the answer**: a few exact rows instead of the whole file.
 
 - **AI agents** that would otherwise load a whole spreadsheet into their context and still get the totals wrong.
 - **Workflow builders** in n8n, Make and Zapier who need to filter, total or join data between steps without code.
+- **Scraping pipelines** that run a scraper many times (per keyword, per city, per day) and need one clean list without repeats.
 - **Apify users** summarising another actor's output: totals by store, counts by company, changes by day.
 - **Analysts** joining a few CSV or Excel files without a database.
 
@@ -38,26 +54,58 @@ gives back **only the answer**: a few exact rows instead of the whole file.
 |---|---|---|
 | `query` | **$0.005** ($5 per 1,000) | A query answered. A describe run (no SQL) counts as one. |
 | `extra-data` | $0.005 | Each started 100 MB of input above the first 100 MB. |
+| `extra-rows` | $0.01 | Each started 1,000 rows delivered beyond the first 1,000. |
 
-What that looks like in practice:
+A merge or dedupe is one `query`. What that looks like in practice:
 
 - One question about a 50,000-row spreadsheet: **half a cent**.
+- Deduplicating three scraper runs into 20,000 unique rows: **$0.195**
+  (one query, plus 19 blocks of 1,000 rows past the first 1,000).
 - An agent asking 20 questions a day: **about $3 a month**.
 
 Apify's paid plans get these prices with a discount.
 
-The first 100 MB of input is included, so almost every query costs exactly
-half a cent. **Never charged:**
+The first 100 MB of input and the first 1,000 result rows are included, so
+almost every question costs exactly half a cent. **Never charged:**
 
 - a query that fails (a typo, a column that does not exist): the error and the
   tables' columns come back so you, or your agent, can fix it and try again;
 - a file that cannot be read, refused, missing or too large: nothing is run on
   the files that did load, because a total over part of the data is a wrong
   answer that looks right;
-- a query stopped by the run's time limit;
+- a query stopped by the run's time limit, and a merge too large to deliver
+  in the time left (it says how much time to give it);
+- a merge or dedupe that names a column the data does not have: the error lists
+  the columns there are;
 - a run whose spending limit cannot cover the query: nothing is delivered.
 
 ## Input
+
+To merge and dedupe:
+
+```json
+{
+  "datasets": ["RUN1_DATASET_ID", "RUN2_DATASET_ID", "RUN3_DATASET_ID"],
+  "operation": "dedupe",
+  "dedupeBy": ["url"],
+  "ignoreCase": true,
+  "outputFields": ["url", "title", "price"]
+}
+```
+
+- **What to do:** `query` (the default: SQL, or describe the data), `merge`
+  (stack every source into one, matching columns by name) or `dedupe` (merge,
+  then keep the first row of each key). Merge and dedupe deliver every row, up
+  to 2 million.
+- **Dedupe by:** the columns that make two rows the same. Several columns mean
+  the combination (name and city). Empty means rows identical in every column.
+  Rows with no value in any key column are all kept, since an empty email is
+  not a duplicate of another empty email.
+- **Ignore case and spaces in keys:** `ANN@x.com` and ` ann@x.com` are the
+  same key. The row delivered keeps its original text.
+- **Output columns:** deliver only these columns, in this order.
+
+To ask a question in SQL:
 
 ```json
 {
@@ -78,7 +126,8 @@ half a cent. **Never charged:**
 - **Leave the query empty** to describe the data instead: one row per column
   with its type, min, max, average, null percentage and approximate number of
   distinct values. It is the cheap first call before writing a query.
-- **Max rows** caps what is delivered (default 1,000, at most 10,000).
+- **Max rows** caps what a SQL query delivers (default 1,000, at most 10,000).
+  Merge and dedupe always deliver every row.
 - **File format** is detected from the file name, then the content type, then
   the first bytes. Set it only for a link with no extension.
 
@@ -186,6 +235,15 @@ on every change.
    when the run ends. Results go to your own Apify storage; we keep no copy.
 
 ## FAQ
+
+**How is this different from a dedupe-only Actor?** The same run can merge
+sources whose columns differ, dedupe on a normalised key, pick the columns,
+and, when that is not enough, answer any question in SQL over the same data:
+counts per company, the newest row per URL, a join with a price list.
+
+**Which row does dedupe keep?** The first: sources in the order you gave them,
+rows in their own order. To keep the newest instead, list the newest run first,
+or use SQL with `QUALIFY row_number() OVER (PARTITION BY url ORDER BY date DESC) = 1`.
 
 **Which SQL does it speak?** DuckDB's, which is standard SQL plus
 conveniences such as `GROUP BY ALL`, `PIVOT` and `QUALIFY`.

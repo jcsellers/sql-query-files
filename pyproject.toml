@@ -51,6 +51,8 @@ ignore = ["S101"]
 # and the buyer's own SQL runs only after Engine.lock() has turned off file and network access.
 "src/sql_query_files/engine.py" = ["S608"]
 "src/sql_query_files/run.py" = ["S608"]
+# Every name in these statements is matched to a real column first, then quoted with engine.quote.
+"src/sql_query_files/operations.py" = ["S608"]
 "scripts/**" = ["T20", "ASYNC240"]
 
 [tool.pyright]

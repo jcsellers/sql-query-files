@@ -68,6 +68,10 @@ feature that needs it, never to make a test pass.
 
 - `query`: one per query answered. A describe run (no SQL) is one query.
 - `extra-data`: one per started 100 MB of input above the first 100 MB.
+- `extra-rows`: one per started 1,000 rows delivered beyond the first 1,000.
+  A merge or dedupe (`operations.py`, no SQL) is one `query`; it delivers
+  every row, refuses a result it cannot deliver in the time left, and the
+  spending check covers all its charges together (`Sink.can_afford`).
 - Never billed: a failed query, a source that cannot be read (nothing runs on
   partial data: a total over part of the data is a wrong answer that looks
   right), a query stopped by the time limit, a run whose spending limit cannot
@@ -89,6 +93,7 @@ point on local storage.
   table names (`t1`, `data`, the file name).
 - `formats.py`: which format a file is; Excel sheets to CSV.
 - `engine.py`: DuckDB, the lock, the time limit, values as plain JSON.
+- `operations.py`: merge and dedupe, built from checked and quoted column names.
 - `run.py`: input, orchestration and billing, platform-free and fully tested.
 - `main.py`: thin Apify SDK wiring.
 - `samples/orders.csv`: the input prefill reads it from this public repo, so

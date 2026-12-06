@@ -13,10 +13,12 @@ from openpyxl import Workbook
 from sql_query_files.models import Download, InputError, Outcome, SourceStatus
 from sql_query_files.run import (
     EXTRA_DATA_EVENT,
+    EXTRA_ROWS_EVENT,
     MAX_ROWS,
     QUERY_EVENT,
     RunInput,
     extra_blocks,
+    extra_row_blocks,
     parse_input,
     run,
 )
@@ -257,3 +259,92 @@ def test_input_is_checked_and_normalised() -> None:
     ):
         with pytest.raises(InputError):
             parse_input(bad)
+
+
+CRM = "https://files.test/crm.csv"
+SHOP = "https://files.test/shop.csv"
+CRM_CSV = b"Email,name\nann@x.com,Ann\nbob@x.com,Bob\n,No email\n"
+SHOP_CSV = b"email,city\nANN@x.com ,Rome\ncy@x.com,Oslo\n,Nowhere\n"
+
+
+def op(operation: str, *files: str, **extra: object) -> RunInput:
+    return parse_input({"files": list(files), "operation": operation, **extra})
+
+
+async def test_merge_stacks_every_source_by_column_name_and_is_one_query(tmp_path: Path) -> None:
+    reader, sink = FakeReader({CRM: CRM_CSV, SHOP: SHOP_CSV}), FakeSink()
+    summary = await go(op("merge", CRM, SHOP), reader, sink, tmp_path)
+    assert summary.outcome is Outcome.ANSWERED, summary.message
+    assert [r["Email"] for r in sink.rows] == ["ann@x.com", "bob@x.com", None, "ANN@x.com ", "cy@x.com", None]
+    assert sink.rows[0] == {"Email": "ann@x.com", "name": "Ann", "city": None}, "missing columns are null"
+    assert sink.charged == {QUERY_EVENT: 1}
+    assert summary.status_line().startswith("Merged 2 table(s): 6 rows delivered")
+
+
+async def test_dedupe_keeps_the_first_row_per_key_and_every_row_without_a_key(tmp_path: Path) -> None:
+    reader, sink = FakeReader({CRM: CRM_CSV, SHOP: SHOP_CSV}), FakeSink()
+    params = op("dedupe", CRM, SHOP, dedupeBy=["email"], ignoreCase=True)
+    summary = await go(params, reader, sink, tmp_path)
+    assert [r["name"] or r["city"] for r in sink.rows] == ["Ann", "Bob", "No email", "Oslo", "Nowhere"]
+    assert summary.rows_in == 6 and summary.rows_returned == 5
+    assert "1 duplicate(s) removed" in summary.status_line()
+    exact = FakeSink()
+    await go(op("dedupe", CRM, SHOP, dedupeBy=["email"]), reader, exact, tmp_path / "x")
+    assert len(exact.rows) == 6, "without Ignore case, 'ANN@x.com ' is a different key"
+
+
+async def test_dedupe_without_keys_removes_rows_identical_in_every_column(tmp_path: Path) -> None:
+    doubled = b"a,b\n1,x\n1,x\n1,y\n"
+    reader, sink = FakeReader({SALES: doubled}), FakeSink()
+    await go(op("dedupe", SALES), reader, sink, tmp_path)
+    assert sink.rows == [{"a": 1, "b": "x"}, {"a": 1, "b": "y"}]
+
+
+async def test_output_columns_pick_and_order_the_columns(tmp_path: Path) -> None:
+    reader, sink = FakeReader({CRM: CRM_CSV, SHOP: SHOP_CSV}), FakeSink()
+    await go(op("merge", CRM, SHOP, outputFields=["city", "EMAIL"]), reader, sink, tmp_path)
+    assert list(sink.rows[3]) == ["city", "Email"] and sink.rows[3] == {"city": "Rome", "Email": "ANN@x.com "}
+
+
+async def test_an_unknown_column_is_unbilled_and_lists_the_columns(tmp_path: Path) -> None:
+    reader, sink = FakeReader({CRM: CRM_CSV}), FakeSink()
+    summary = await go(op("dedupe", CRM, dedupeBy=["phone"]), reader, sink, tmp_path)
+    assert summary.outcome is Outcome.QUERY_ERROR and sink.charged == {}
+    assert "no column named phone" in summary.message and "Email, name" in summary.message
+    assert summary.status_line().startswith("Not charged")
+
+
+async def test_rows_past_the_first_1000_are_charged_per_started_1000(tmp_path: Path) -> None:
+    big = b"n\n" + b"".join(f"{i}\n".encode() for i in range(2501))
+    reader, sink = FakeReader({SALES: big}), FakeSink()
+    summary = await go(op("merge", SALES), reader, sink, tmp_path)
+    assert len(sink.rows) == 2501 and summary.rows_returned == 2501
+    assert sink.charged == {QUERY_EVENT: 1, EXTRA_ROWS_EVENT: 2}
+    assert [extra_row_blocks(n) for n in (0, 1000, 1001, 2000, 2001)] == [0, 0, 1, 1, 2]
+
+
+async def test_a_spending_limit_that_cannot_cover_every_row_delivers_nothing(tmp_path: Path) -> None:
+    big = b"n\n" + b"".join(f"{i}\n".encode() for i in range(1500))
+    reader, sink = FakeReader({SALES: big}), FakeSink(limit={EXTRA_ROWS_EVENT: 0})
+    summary = await go(op("merge", SALES), reader, sink, tmp_path)
+    assert summary.outcome is Outcome.SPENDING_LIMIT and sink.charged == {}
+    assert sink.rows == [{"error": summary.message}]
+
+
+async def test_rows_that_cannot_be_delivered_in_time_are_refused_unbilled(tmp_path: Path) -> None:
+    big = b"n\n" + b"".join(f"{i}\n".encode() for i in range(5000))
+    reader, sink = FakeReader({SALES: big}), FakeSink()
+    summary = await go(op("merge", SALES), reader, sink, tmp_path, time_left=lambda: 47.0)
+    assert summary.outcome is Outcome.TIMED_OUT and sink.charged == {}
+    assert "need about 48 seconds" in summary.message and "raise Timeout" in summary.message
+
+
+def test_operations_are_checked() -> None:
+    with pytest.raises(InputError, match="operation must be one of"):
+        parse_input({"files": [SALES], "operation": "join"})
+    with pytest.raises(InputError, match="not both"):
+        parse_input({"files": [SALES], "operation": "merge", "query": "SELECT 1"})
+    with pytest.raises(InputError, match="use SQL instead"):
+        parse_input({"files": [SALES], "dedupeBy": ["email"]})
+    params = parse_input({"files": [SALES], "operation": "Dedupe", "dedupeBy": "email", "ignoreCase": True})
+    assert (params.operation, params.dedupe_by, params.ignore_case) == ("dedupe", ("email",), True)

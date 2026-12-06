@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import tempfile
+from decimal import Decimal
 from pathlib import Path
 from typing import Any, cast
 
@@ -42,8 +43,14 @@ class ApifyReader:
 
 
 class ApifySink:
-    def affordable(self, event: str) -> int | None:
-        return Actor.get_charging_manager().calculate_max_event_charge_count_within_limit(event)
+    def can_afford(self, due: dict[str, int]) -> bool:
+        """All the charges together within the run's spending limit (events not priced cost nothing)."""
+        manager = Actor.get_charging_manager()
+        info = manager.get_pricing_info()
+        cost = sum(
+            (info.per_event_prices.get(event, Decimal(0)) * count for event, count in due.items()), Decimal(0)
+        )
+        return cost <= info.max_total_charge_usd - manager.calculate_total_charged_amount()
 
     async def charge(self, event: str, count: int) -> int:
         result = await Actor.charge(event, count=count)

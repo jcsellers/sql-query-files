@@ -1,5 +1,5 @@
 {
-  "title": "SQL Query on CSV, Excel, JSON & Datasets",
+  "title": "Merge, Dedupe & SQL Query: Datasets, CSV, Excel, JSON",
   "type": "object",
   "schemaVersion": 1,
   "properties": {
@@ -21,17 +21,53 @@
         "READ"
       ]
     },
+    "operation": {
+      "title": "What to do",
+      "type": "string",
+      "description": "SQL query: answer the SQL below (or describe the data when it is empty). Merge: stack every file and dataset into one, matching columns by name. Dedupe: merge, then keep the first row for each value of Dedupe by. Merge and dedupe need no SQL and deliver every row.",
+      "editor": "select",
+      "enum": [
+        "query",
+        "merge",
+        "dedupe"
+      ],
+      "enumTitles": [
+        "SQL query",
+        "Merge into one dataset",
+        "Merge and remove duplicates"
+      ],
+      "default": "query"
+    },
     "query": {
       "title": "SQL query",
       "type": "string",
-      "description": "The question, in SQL (DuckDB dialect: standard SQL plus extras such as GROUP BY ALL and PIVOT). Leave it empty to get every column's type and summary statistics instead, a cheap first look before writing a query.",
+      "description": "With What to do = SQL query: the question, in SQL (DuckDB dialect: standard SQL plus extras such as GROUP BY ALL and PIVOT). Leave it empty to get every column's type and summary statistics instead, a cheap first look before writing a query.",
       "editor": "textarea",
       "prefill": "SELECT region, strftime(order_date, '%Y-%m') AS month, sum(units * unit_price) AS revenue\nFROM data\nGROUP BY ALL\nORDER BY region, month"
+    },
+    "dedupeBy": {
+      "title": "Dedupe by",
+      "type": "array",
+      "editor": "stringList",
+      "description": "Dedupe only: the columns that make two rows the same, for example email, or url, or name and city together. The first row of each key is kept. Leave empty to remove only rows identical in every column. Rows with no value in any of these columns are all kept.",
+      "sectionCaption": "Merge and dedupe (no SQL)"
+    },
+    "ignoreCase": {
+      "title": "Ignore case and spaces in keys",
+      "type": "boolean",
+      "description": "Dedupe only: ANN@x.com and ' ann@x.com' count as the same key.",
+      "default": false
+    },
+    "outputFields": {
+      "title": "Output columns",
+      "type": "array",
+      "editor": "stringList",
+      "description": "Merge and dedupe: deliver only these columns, in this order. Leave empty for every column."
     },
     "maxRows": {
       "title": "Max rows",
       "type": "integer",
-      "description": "The most result rows to deliver. The summary says when there were more.",
+      "description": "With a SQL query: the most result rows to deliver (the summary says when there were more). Merge and dedupe deliver every row, up to 2 million.",
       "default": 1000,
       "minimum": 1,
       "maximum": 10000

@@ -7,6 +7,8 @@ Billing rules (the promise in the README; change both together):
 
 * ``query``: one per query answered (a describe run, with no SQL, counts as one).
 * ``extra-data``: one per started 100 MB of input above the first 100 MB.
+* ``extra-rows``: one per started 1,000 rows delivered beyond the first 1,000.
+* A merge or dedupe (no SQL) is one ``query``.
 * Never charged: a query that fails, a source that cannot be read (nothing is
   run on partial data), a query stopped by the run's time limit, and a run
   whose spending limit cannot cover the charges (nothing is delivered).
@@ -26,6 +28,7 @@ from sql_query_files.deadline import RESERVE_SECONDS
 from sql_query_files.engine import Engine, QueryError, QueryTimeout, Result, quote
 from sql_query_files.formats import FORMATS
 from sql_query_files.models import InputError, Outcome, SourceStatus, Table
+from sql_query_files.operations import RESULT, OperationError, Plan, prepare
 from sql_query_files.sources import (
     Fetched,
     Loaded,
@@ -40,6 +43,12 @@ from sql_query_files.sources import (
 
 QUERY_EVENT = "query"
 EXTRA_DATA_EVENT = "extra-data"
+EXTRA_ROWS_EVENT = "extra-rows"
+FREE_ROWS = 1000
+ROWS_BLOCK = 1000
+MAX_RESULT_ROWS = 2_000_000  # merge and dedupe deliver every row, up to this many
+PUSH_ROWS_PER_SECOND = 2000  # a cautious rate for writing to the dataset, to refuse what cannot finish
+OPERATIONS = ("query", "merge", "dedupe")
 FREE_BYTES = 100_000_000
 BLOCK_BYTES = 100_000_000
 MAX_TOTAL_BYTES = 2_000_000_000
@@ -58,6 +67,10 @@ class RunInput:
     query: str
     max_rows: int = DEFAULT_ROWS
     file_format: str = ""
+    operation: str = "query"
+    dedupe_by: tuple[str, ...] = ()
+    ignore_case: bool = False
+    fields: tuple[str, ...] = ()
 
 
 def _strings(raw: Any, name: str) -> list[str]:
@@ -97,17 +110,32 @@ def parse_input(raw: dict[str, Any] | None) -> RunInput:
     fmt = str(data.get("fileFormat") or "auto").lower()
     if fmt != "auto" and fmt not in FORMATS:
         raise InputError(f"fileFormat must be one of auto, {', '.join(FORMATS)}")
+    operation = str(data.get("operation") or "query").lower()
+    if operation not in OPERATIONS:
+        raise InputError(f"operation must be one of {', '.join(OPERATIONS)}")
+    dedupe_by = _strings(data.get("dedupeBy"), "dedupeBy")
+    fields = _strings(data.get("outputFields"), "outputFields")
+    if operation == "query" and (dedupe_by or fields):
+        raise InputError(
+            "Dedupe by and Output columns are for the merge and dedupe operations; use SQL instead"
+        )
+    if operation != "query" and query:
+        raise InputError(f"Give either a SQL query or the {operation} operation, not both")
     return RunInput(
         files,
         datasets,
         query,
         max(1, min(max_rows, MAX_ROWS)),
         "" if fmt == "auto" else fmt,
+        operation,
+        tuple(dedupe_by),
+        bool(data.get("ignoreCase")),
+        tuple(fields),
     )
 
 
 class Sink(Protocol):
-    def affordable(self, event: str) -> int | None: ...  # None: no spending limit
+    def can_afford(self, due: dict[str, int]) -> bool: ...  # all of these charges together
     async def charge(self, event: str, count: int) -> int: ...
     async def push(self, rows: list[dict[str, Any]]) -> None: ...
 
@@ -116,6 +144,8 @@ class Sink(Protocol):
 class Summary:
     outcome: Outcome = Outcome.ANSWERED
     query: str = ""
+    operation: str = "query"
+    rows_in: int = 0
     message: str = ""
     tables: list[Table] = field(default_factory=lambda: [])
     columns: list[tuple[str, str]] = field(default_factory=lambda: [])
@@ -126,6 +156,15 @@ class Summary:
     charged: dict[str, int] = field(default_factory=lambda: {})
 
     def status_line(self) -> str:
+        tables = sum(1 for t in self.tables if t.columns)
+        if self.outcome is Outcome.ANSWERED and self.operation == "merge":
+            return f"Merged {tables} table(s): {self.rows_returned:,} rows delivered, in {self.seconds:.2f}s"
+        if self.outcome is Outcome.ANSWERED and self.operation == "dedupe":
+            removed = self.rows_in - self.rows_returned
+            return (
+                f"Deduplicated {self.rows_in:,} rows from {tables} table(s): "
+                f"{self.rows_returned:,} delivered, {removed:,} duplicate(s) removed, in {self.seconds:.2f}s"
+            )
         if self.outcome is Outcome.ANSWERED and not self.query:
             loaded = [t for t in self.tables if t.columns]
             return (
@@ -146,7 +185,9 @@ class Summary:
         return {
             "outcome": self.outcome.value,
             "status": self.status_line(),
+            "operation": self.operation,
             "query": self.query,
+            "rows_in": self.rows_in,
             "message": self.message,
             "columns": [{"name": n, "type": t} for n, t in self.columns],
             "rows_returned": self.rows_returned,
@@ -160,6 +201,10 @@ class Summary:
 
 def extra_blocks(total_bytes: int) -> int:
     return max(0, math.ceil((total_bytes - FREE_BYTES) / BLOCK_BYTES))
+
+
+def extra_row_blocks(rows: int) -> int:
+    return max(0, math.ceil((rows - FREE_ROWS) / ROWS_BLOCK))
 
 
 def describe_sql(tables: list[Table]) -> str:
@@ -225,39 +270,112 @@ async def _run(
         await sink.push([{"error": summary.message}])
         return summary
     engine.lock()
-    sql = params.query or describe_sql(loaded.tables)
     timeout = QUERY_TIMEOUT_SECONDS
     if time_left is not None:
         timeout = min(timeout, time_left() - RESERVE_SECONDS)
     if timeout <= 0:
-        summary.outcome = Outcome.TIMED_OUT
-        summary.message = "the run's time limit was reached before the query could run; raise Timeout"
-        await sink.push([{"error": summary.message}])
-        return summary
+        return await _fail(
+            sink,
+            summary,
+            Outcome.TIMED_OUT,
+            "the run's time limit was reached before the query could run; raise Timeout",
+        )
+    if params.operation != "query":
+        return await _operate(params, sink, engine, summary, timeout, time_left)
+    sql = params.query or describe_sql(loaded.tables)
     try:
         result: Result = await asyncio.to_thread(engine.query, sql, params.max_rows, timeout)
     except QueryError as exc:
-        summary.outcome = Outcome.TIMED_OUT if isinstance(exc, QueryTimeout) else Outcome.QUERY_ERROR
-        summary.message = f"the query failed: {exc}"
-        await sink.push([{"error": summary.message, "tables": tables_hint(loaded.tables)}])
+        outcome = Outcome.TIMED_OUT if isinstance(exc, QueryTimeout) else Outcome.QUERY_ERROR
+        return await _fail(sink, summary, outcome, f"the query failed: {exc}", tables_hint(loaded.tables))
+    if not await _charge(sink, summary, len(result.rows)):
         return summary
-    charges = {QUERY_EVENT: 1, EXTRA_DATA_EVENT: extra_blocks(loaded.total_bytes)}
-    for event, count in charges.items():
-        room = sink.affordable(event)
-        if count and room is not None and room < count:
-            summary.outcome = Outcome.SPENDING_LIMIT
-            summary.message = (
-                "your spending limit for this run cannot cover this query; nothing was delivered"
-            )
-            await sink.push([{"error": summary.message}])
-            return summary
-    for event, count in charges.items():
-        if count:
-            summary.charged[event] = await sink.charge(event, count)
     for start in range(0, len(result.rows), PUSH_CHUNK):
         await sink.push(result.rows[start : start + PUSH_CHUNK])
     summary.columns = result.columns
     summary.rows_returned = len(result.rows)
     summary.truncated = result.truncated
     summary.seconds = result.seconds
+    return summary
+
+
+async def _fail(sink: Sink, summary: Summary, outcome: Outcome, message: str, hint: str = "") -> Summary:
+    summary.outcome, summary.message = outcome, message
+    await sink.push([{"error": message, "tables": hint} if hint else {"error": message}])
+    return summary
+
+
+async def _charge(sink: Sink, summary: Summary, rows: int) -> bool:
+    """Charge for the whole answer, or refuse it whole when the spending limit cannot cover it."""
+    due = {
+        QUERY_EVENT: 1,
+        EXTRA_DATA_EVENT: extra_blocks(summary.input_bytes),
+        EXTRA_ROWS_EVENT: extra_row_blocks(rows),
+    }
+    due = {event: count for event, count in due.items() if count}
+    if not sink.can_afford(due):
+        await _fail(
+            sink,
+            summary,
+            Outcome.SPENDING_LIMIT,
+            "your spending limit for this run cannot cover this answer; nothing was delivered",
+        )
+        return False
+    for event, count in due.items():
+        summary.charged[event] = await sink.charge(event, count)
+    return True
+
+
+async def _operate(
+    params: RunInput,
+    sink: Sink,
+    engine: Engine,
+    summary: Summary,
+    limit_seconds: float,
+    time_left: Callable[[], float] | None,
+) -> Summary:
+    """Merge or dedupe every table, then deliver every row."""
+    summary.operation = params.operation
+    names = [t.name for t in summary.tables if t.columns]
+    started = asyncio.get_running_loop().time()
+    try:
+        plan: Plan = await asyncio.to_thread(
+            prepare,
+            engine,
+            names,
+            params.operation == "dedupe",
+            list(params.dedupe_by),
+            params.ignore_case,
+            list(params.fields),
+            limit_seconds,
+        )
+    except OperationError as exc:
+        return await _fail(sink, summary, Outcome.QUERY_ERROR, str(exc), tables_hint(summary.tables))
+    except QueryError as exc:
+        outcome = Outcome.TIMED_OUT if isinstance(exc, QueryTimeout) else Outcome.QUERY_ERROR
+        return await _fail(sink, summary, outcome, f"the {params.operation} failed: {exc}")
+    if plan.rows_out > MAX_RESULT_ROWS:
+        return await _fail(
+            sink,
+            summary,
+            Outcome.QUERY_ERROR,
+            f"the result has {plan.rows_out:,} rows, more than the {MAX_RESULT_ROWS:,} one run delivers; "
+            "use a SQL query to narrow it",
+        )
+    needed = plan.rows_out / PUSH_ROWS_PER_SECOND + RESERVE_SECONDS
+    if time_left is not None and time_left() < needed:
+        return await _fail(
+            sink,
+            summary,
+            Outcome.TIMED_OUT,
+            f"{plan.rows_out:,} rows need about {needed:.0f} seconds to deliver; raise Timeout and run again",
+        )
+    summary.rows_in = plan.rows_in
+    if not await _charge(sink, summary, plan.rows_out):
+        return summary
+    for rows in engine.chunks(RESULT, PUSH_CHUNK):
+        await sink.push(rows)
+    summary.columns = list(engine.shape(RESULT)[1])
+    summary.rows_returned = plan.rows_out
+    summary.seconds = asyncio.get_running_loop().time() - started
     return summary

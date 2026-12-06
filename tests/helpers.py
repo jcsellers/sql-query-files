@@ -59,8 +59,11 @@ class FakeSink:
     rows: list[dict[str, Any]] = field(default_factory=lambda: [])
     charged: dict[str, int] = field(default_factory=lambda: {})
 
-    def affordable(self, event: str) -> int | None:
-        return self.limit.get(event)
+    def can_afford(self, due: dict[str, int]) -> bool:
+        """``limit``: the most of each event the budget covers; absent means no limit."""
+        return all(
+            self.limit.get(event) is None or self.limit[event] >= count for event, count in due.items()
+        )
 
     async def charge(self, event: str, count: int) -> int:
         self.charged[event] = self.charged.get(event, 0) + count

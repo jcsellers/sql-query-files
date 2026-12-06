@@ -1,8 +1,8 @@
 {
   "actorSpecification": 1,
   "name": "sql-query-files",
-  "title": "SQL Query on CSV, Excel, JSON & Datasets",
-  "description": "Run SQL queries on CSV, Excel, JSON and Parquet files and Apify datasets, and get back only the answer. Joins across files. Saves AI agents tokens and math mistakes. Failed queries are free. Honours robots.txt. $5 per 1,000 queries.",
+  "title": "Merge, Dedupe & SQL Query: Datasets, CSV, Excel, JSON",
+  "description": "Merge Apify datasets and CSV, Excel or JSON files, remove duplicates by any column (no code), or run SQL and get back only the answer. Joins across files. For AI agents and scraping pipelines. Failed runs are free. Honours robots.txt. $5 per 1,000 queries.",
   "version": "0.1",
   "buildTag": "latest",
   "minMemoryMbytes": 1024,

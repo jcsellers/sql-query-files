@@ -16,6 +16,7 @@ import math
 import threading
 import time
 import uuid
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
@@ -171,3 +172,29 @@ class Engine:
         columns = [(n, str(d[1])) for n, d in zip(names, description, strict=True)]
         rows = [{n: json_value(v) for n, v in zip(names, row, strict=True)} for row in fetched[:max_rows]]
         return Result(columns, rows, len(fetched) > max_rows, time.monotonic() - start)
+
+    def run_timed(self, sql: str, timeout: float) -> float:
+        """Run statements that return nothing (a view, a result table) within the time limit."""
+        assert self.locked, "lock() before running anything built from the buyer's input"
+        timer = threading.Timer(max(timeout, 0.1), self._con.interrupt)
+        start = time.monotonic()
+        timer.start()
+        try:
+            self._con.execute(sql)
+        except duckdb.InterruptException as exc:
+            raise QueryTimeout(f"the work ran longer than {timeout:.0f} seconds and was stopped") from exc
+        except duckdb.Error as exc:
+            raise QueryError(str(exc)) from exc
+        finally:
+            timer.cancel()
+        return time.monotonic() - start
+
+    def column_names(self, name: str) -> list[str]:
+        return [c for c, _ in self.shape(name)[1]]
+
+    def chunks(self, name: str, size: int) -> Iterator[list[dict[str, Any]]]:
+        """A table's rows as JSON-ready dicts, ``size`` at a time, in stored order."""
+        cursor = self._con.execute(f"SELECT * FROM {quote(name)}")
+        names = unique_names([str(d[0]) for d in cursor.description or []])
+        while batch := cursor.fetchmany(size):
+            yield [{n: json_value(v) for n, v in zip(names, row, strict=True)} for row in batch]
