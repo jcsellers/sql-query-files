@@ -2,7 +2,7 @@
   "actorSpecification": 1,
   "name": "sql-query-files",
   "title": "Merge, Dedupe & SQL Query: Datasets, CSV, Excel, JSON",
-  "description": "Merge Apify datasets and CSV, Excel or JSON files, remove duplicates by any column (no code), or run SQL and get back only the answer. Joins across files. For AI agents and scraping pipelines. Failed runs are free. Honours robots.txt. $5 per 1,000 queries.",
+  "description": "Merge Apify datasets and CSV, Excel or JSON files, remove duplicates by any column (no code), or run SQL and get back only the answer. Joins across files. For AI agents and scraping pipelines. Failed runs are free. Honours robots.txt. A 10,000-row merge costs about $0.10.",
   "version": "0.1",
   "buildTag": "latest",
   "minMemoryMbytes": 1024,

@@ -35,7 +35,9 @@ def test_datasets_are_requested_read_only() -> None:
 
 
 def test_the_store_description_states_the_price_and_the_policy() -> None:
-    assert "$5 per 1,000 queries" in ACTOR["description"] and "robots.txt" in ACTOR["description"]
+    assert (
+        "10,000-row merge costs about $0.10" in ACTOR["description"] and "robots.txt" in ACTOR["description"]
+    )
 
 
 def test_the_answer_view_shows_whatever_columns_the_query_returns() -> None:

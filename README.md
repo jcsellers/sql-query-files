@@ -60,7 +60,9 @@ A merge or dedupe is one `query`. What that looks like in practice:
 
 - One question about a 50,000-row spreadsheet: **half a cent**.
 - Deduplicating three scraper runs into 20,000 unique rows: **$0.195**
-  (one query, plus 19 blocks of 1,000 rows past the first 1,000).
+  (one query, plus 19 blocks of 1,000 rows past the first 1,000). Merge
+  actors that charge per output row ($0.20 to $0.50 per 1,000) would charge
+  $4 to $10 for the same 20,000 rows.
 - An agent asking 20 questions a day: **about $3 a month**.
 
 Apify's paid plans get these prices with a discount.
