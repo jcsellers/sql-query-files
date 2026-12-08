@@ -16,15 +16,16 @@
 
 from __future__ import annotations
 
-import asyncio
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from http.cookiejar import CookieJar, DefaultCookiePolicy
 from pathlib import Path
 from urllib.parse import urlsplit
 
 import httpx
 from protego import Protego
+from storewatch.access import is_challenge, retry_wait
+from storewatch.access import make_client as shared_client
+from storewatch.access import real_sleep as real_sleep
 
 from sql_query_files.models import Download, SourceStatus
 
@@ -37,39 +38,13 @@ CHUNK = 1 << 16
 Sleep = Callable[[float], Awaitable[None]]
 
 
-async def real_sleep(seconds: float) -> None:
-    await asyncio.sleep(seconds)
-
-
-def _no_cookies() -> CookieJar:
-    # Passed as a jar, httpx keeps it (a Cookies object would be copied into a default jar).
-    return CookieJar(policy=DefaultCookiePolicy(allowed_domains=[]))
-
-
 def make_client(transport: httpx.AsyncBaseTransport | None = None) -> httpx.AsyncClient:
-    # trust_env=False: an environment proxy would change who we appear to be.
-    # follow_redirects=False: run.py follows them, asking robots.txt for each hop.
-    return httpx.AsyncClient(
-        headers={"User-Agent": USER_AGENT},
-        timeout=httpx.Timeout(60.0),
-        follow_redirects=False,
-        trust_env=False,
-        cookies=_no_cookies(),
-        transport=transport,
-    )
-
-
-def is_challenge(response: httpx.Response) -> bool:
-    """A bot challenge page (Cloudflare marks it ``cf-mitigated: challenge``). It is a refusal."""
-    return response.headers.get("cf-mitigated", "").strip().lower() == "challenge"
+    # Our own name, no cookies, no environment proxy: storewatch.access.
+    return shared_client(USER_AGENT, timeout=60.0, follow_redirects=False, transport=transport)
 
 
 def _wait(response: httpx.Response, attempt: int) -> float:
-    try:
-        wait = float(response.headers.get("retry-after", ""))
-    except ValueError:
-        wait = 2.0 * (attempt + 1)
-    return max(0.0, min(wait, MAX_RETRY_AFTER_SECONDS))
+    return retry_wait(response, attempt, MAX_RETRY_AFTER_SECONDS)
 
 
 @dataclass

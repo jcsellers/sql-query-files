@@ -8,7 +8,7 @@ authors = [
 ]
 requires-python = ">=3.12"
 dependencies = [
-    "storewatch-core @ https://github.com/jcsellers/storewatch-core/archive/a28b7608331fb16c652ecc5fa1f229735dc6d1f6.tar.gz",
+    "storewatch-core @ https://github.com/jcsellers/storewatch-core/archive/79717e6512ac2ffb059496dbd30dfa918a3307dc.tar.gz",
     "apify>=4.3.0",
     "duckdb>=2.0.1",
     "httpx>=0.28.1",

@@ -1840,7 +1840,7 @@ requires-dist = [
     { name = "httpx", specifier = ">=0.28.1" },
     { name = "openpyxl", specifier = ">=3.1.5" },
     { name = "protego", specifier = ">=0.7.0" },
-    { name = "storewatch-core", url = "https://github.com/jcsellers/storewatch-core/archive/a28b7608331fb16c652ecc5fa1f229735dc6d1f6.tar.gz" },
+    { name = "storewatch-core", url = "https://github.com/jcsellers/storewatch-core/archive/79717e6512ac2ffb059496dbd30dfa918a3307dc.tar.gz" },
 ]
 
 [package.metadata.requires-dev]
@@ -1856,14 +1856,14 @@ dev = [
 
 [[package]]
 name = "storewatch-core"
-version = "0.1.0"
-source = { url = "https://github.com/jcsellers/storewatch-core/archive/a28b7608331fb16c652ecc5fa1f229735dc6d1f6.tar.gz" }
+version = "0.2.0"
+source = { url = "https://github.com/jcsellers/storewatch-core/archive/79717e6512ac2ffb059496dbd30dfa918a3307dc.tar.gz" }
 dependencies = [
     { name = "apify-client" },
     { name = "httpx" },
     { name = "protego" },
 ]
-sdist = { hash = "sha256:c28f44baef1b2a3d0571fb78511a08ceae185079e1b4cfa2eeadce1e8fa60142" }
+sdist = { hash = "sha256:dfa79670be8f78bcdc9d16fa0cd09ccba36065452382a0028b2adb5f53077ac6" }
 
 [package.metadata]
 requires-dist = [
