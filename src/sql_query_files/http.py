@@ -23,6 +23,7 @@ from urllib.parse import urlsplit
 
 import httpx
 from protego import Protego
+from storewatch.access import Robots as SharedRobots
 from storewatch.access import is_challenge, retry_wait
 from storewatch.access import make_client as shared_client
 from storewatch.access import real_sleep as real_sleep
@@ -99,14 +100,11 @@ async def _get(
     return _Answer(None, reason)
 
 
-class Robots:
-    """One site's robots.txt rules for us. ``None`` rules means none were set (allow all)."""
+class Robots(SharedRobots):
+    """One site's robots.txt rules for us (storewatch.access). ``None`` rules: none set, allow all."""
 
     def __init__(self, rules: Protego | None) -> None:
-        self._rules = rules
-
-    def allows(self, url: str) -> bool:
-        return self._rules is None or self._rules.can_fetch(url, ROBOT_NAME)
+        super().__init__(ROBOT_NAME, rules)
 
 
 async def robots_for(client: httpx.AsyncClient, origin: str, sleep: Sleep) -> Robots | None:
