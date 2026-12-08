@@ -240,6 +240,15 @@ on every change.
 7. **Your data.** Files are processed in the run's temporary storage, deleted
    when the run ends. Results go to your own Apify storage; we keep no copy.
 
+## Works well with
+
+- [Jobs Search & Hiring Monitor](https://apify.com/fabricable_steel/hiring-monitor): query job rows across companies: counts by location, remote share, new this week.
+- [Shopify Scraper & Change Alerts](https://apify.com/fabricable_steel/shopify-price-stock-monitor): compare price snapshots across stores and runs.
+- [Website Contacts](https://apify.com/fabricable_steel/website-contacts): dedupe lead lists and keep the rows with a role email.
+- [PDF & Documents to Markdown](https://apify.com/fabricable_steel/document-to-markdown): turn PDF and Excel tables into rows you can query here.
+
+All of them follow the same rules: robots.txt respected, our own name on every request, and you pay only for results.
+
 ## FAQ
 
 **How is this different from a dedupe-only Actor?** The same run can merge
