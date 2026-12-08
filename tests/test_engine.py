@@ -106,3 +106,9 @@ def test_duplicate_column_names_are_kept_apart() -> None:
         "column_2",
         "count_2_2",
     ]
+
+
+def test_threads_follow_the_cores_memory_buys() -> None:
+    from sql_query_files.engine import threads_for
+
+    assert [threads_for(mb) for mb in (1024, 4096, 8192, 16384, 32768)] == [2, 2, 2, 4, 8]

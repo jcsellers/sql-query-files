@@ -92,8 +92,13 @@ def unique_names(names: list[str]) -> list[str]:
     return out
 
 
+def threads_for(memory_mb: int) -> int:
+    """Apify gives a run one CPU core per 4 GB of memory; use them, never fewer than 2 threads."""
+    return max(2, memory_mb // 4096)
+
+
 class Engine:
-    def __init__(self, workdir: Path, memory_mb: int, threads: int = 2) -> None:
+    def __init__(self, workdir: Path, memory_mb: int, threads: int | None = None) -> None:
         workdir.mkdir(parents=True, exist_ok=True)
         self._con = duckdb.connect(
             str(workdir / "work.duckdb"),
@@ -101,7 +106,7 @@ class Engine:
                 "autoinstall_known_extensions": False,
                 "autoload_known_extensions": False,
                 "memory_limit": f"{max(memory_mb, 128)}MB",
-                "threads": max(threads, 1),
+                "threads": max(threads or threads_for(memory_mb), 1),
                 "temp_directory": str(workdir / "spill"),
             },
         )
