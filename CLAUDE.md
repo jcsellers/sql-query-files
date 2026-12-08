@@ -80,6 +80,17 @@ feature that needs it, never to make a test pass.
   also lists every table's columns, so an agent can fix and retry) and a status
   message starting "Not charged".
 
+## Shared code
+
+The run deadline and the other modules every actor shares (memory store,
+collapse guard, batched delivery, the access-rule client pieces, per-site
+pacing) live in `jcsellers/storewatch-core`, pinned in `pyproject.toml` to a
+release commit's archive. Fix them there, with a test, and move actors to the
+new commit with its `scripts/bump.py`; never copy one back in. Shared setup
+files (CI, dependency audit, Dependabot, pre-commit) come from its `template/`;
+its `scripts/sync_template.py` reports drift. Files this repo keeps as its own
+are listed in `.template-keep`.
+
 ## Before you push
 
 Run `make verify`. CI runs exactly that: pre-commit hooks, strict pyright on

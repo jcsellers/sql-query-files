@@ -10,8 +10,8 @@ from typing import Any, cast
 
 import httpx
 from apify import Actor
+from storewatch.deadline import platform_time_left
 
-from sql_query_files.deadline import platform_time_left
 from sql_query_files.http import Robots, apify_download, download, make_client, real_sleep, robots_for
 from sql_query_files.models import Download
 from sql_query_files.run import InputError, parse_input, run

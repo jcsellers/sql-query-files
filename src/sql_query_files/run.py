@@ -24,7 +24,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol, cast
 
-from sql_query_files.deadline import RESERVE_SECONDS
+from storewatch.deadline import RESERVE_SECONDS
+
 from sql_query_files.engine import Engine, QueryError, QueryTimeout, Result, quote
 from sql_query_files.formats import FORMATS
 from sql_query_files.models import InputError, Outcome, SourceStatus, Table
