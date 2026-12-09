@@ -6,7 +6,8 @@ under limited permissions, and fails loudly first.
 
 Run by .github/workflows/ops-store-test.yml with APIFY_TOKEN from the repo's
 secrets. Exit code 0 means healthy; 1 means the report in --report describes a
-problem. Without a token it reports "not configured" and exits 0 locally, 1 in CI.
+problem. Without a token it skips with exit 0 locally; in CI (GITHUB_ACTIONS=true) it
+fails with exit 1 and a report saying the secret is missing.
 """
 
 from __future__ import annotations
