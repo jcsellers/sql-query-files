@@ -6,7 +6,7 @@ under limited permissions, and fails loudly first.
 
 Run by .github/workflows/ops-store-test.yml with APIFY_TOKEN from the repo's
 secrets. Exit code 0 means healthy; 1 means the report in --report describes a
-problem. Without a token it reports "not configured" and exits 0.
+problem. Without a token it reports "not configured" and exits 0 locally, 1 in CI.
 """
 
 from __future__ import annotations
@@ -125,6 +125,15 @@ def main() -> int:
         print("ACTOR_ID not set; skipped")
         return 0
     if not token:
+        if os.environ.get("GITHUB_ACTIONS") == "true":
+            # In CI a missing secret means the daily check silently tests nothing: say so.
+            args.report.write_text(
+                "Store test cannot run: the APIFY_TOKEN repository secret is missing, so nothing "
+                "checks that the published Actor still passes Apify's daily test.\n\n"
+                "Add it under Settings > Secrets and variables > Actions.\n"
+            )
+            print("APIFY_TOKEN not set in CI; failing so the alert opens an issue")
+            return 1
         args.report.write_text("Store test not configured: add the APIFY_TOKEN repository secret.\n")
         print("APIFY_TOKEN not set; skipped")
         return 0
