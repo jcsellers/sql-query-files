@@ -59,6 +59,57 @@
       "display": {
         "component": "table"
       }
+    },
+    "example_customers": {
+      "title": "Example: merged customer list",
+      "description": "The columns of the merge-and-dedupe example task (samples/customers-*.csv).",
+      "transformation": {
+        "fields": [
+          "customer_id",
+          "name",
+          "email",
+          "city",
+          "signup_date",
+          "_source"
+        ]
+      },
+      "display": {
+        "component": "table"
+      }
+    },
+    "example_stock": {
+      "title": "Example: stock value by warehouse",
+      "description": "The columns of the Excel stock-value example task (samples/inventory.xlsx).",
+      "transformation": {
+        "fields": [
+          "warehouse",
+          "category",
+          "skus",
+          "units",
+          "stock_value",
+          "below_reorder"
+        ]
+      },
+      "display": {
+        "component": "table"
+      }
+    },
+    "example_reorder": {
+      "title": "Example: items below reorder point",
+      "description": "The columns of the reorder-point example task (samples/inventory.xlsx).",
+      "transformation": {
+        "fields": [
+          "sku",
+          "product",
+          "warehouse",
+          "on_hand",
+          "reorder_point",
+          "short_by"
+        ]
+      },
+      "display": {
+        "component": "table"
+      }
     }
   }
 }
