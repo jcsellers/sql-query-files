@@ -11,6 +11,7 @@ from typing import Any, cast
 import httpx
 from apify import Actor
 from storewatch.deadline import platform_time_left
+from storewatch.startup import bounded, started
 
 from sql_query_files.http import Robots, apify_download, download, make_client, real_sleep, robots_for
 from sql_query_files.models import Download
@@ -61,9 +62,9 @@ class ApifySink:
 
 
 async def main() -> None:
-    async with Actor:
+    async with started(Actor):
         try:
-            params = parse_input(await Actor.get_input())
+            params = parse_input(await bounded(Actor.get_input, "Reading the input"))
         except InputError as exc:
             await Actor.fail(status_message=str(exc))
             return

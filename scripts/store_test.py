@@ -26,6 +26,7 @@ API = "https://api.apify.com/v2"
 SCHEMA = Path(__file__).resolve().parents[1] / ".actor" / "input_schema.json"
 RUN_TIMEOUT_SECONDS = 300  # Apify's tester gives a run about this long
 SLOW_SECONDS = 240  # warn before the tester's limit, not at it
+WAIT_SECONDS = 60  # one long-poll; the HTTP timeout must be longer than this
 MAX_CHARGE_USD = 0.5  # the default input should cost a first-time user cents
 
 
@@ -83,7 +84,7 @@ def _rows(client: httpx.Client, dataset_id: str) -> int:
 def check(token: str) -> tuple[bool, str]:
     lines = [f"## Store test {time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime())}", ""]
     headers = {"Authorization": f"Bearer {token}"}
-    with httpx.Client(headers=headers, timeout=60) as client:
+    with httpx.Client(headers=headers, timeout=WAIT_SECONDS + 60) as client:
         try:
             params = {
                 "timeout": RUN_TIMEOUT_SECONDS,
@@ -93,7 +94,7 @@ def check(token: str) -> tuple[bool, str]:
             run = _call(client, "POST", f"/acts/{ACTOR_ID}/runs", params=params, json=prefill_input())
             deadline = time.monotonic() + RUN_TIMEOUT_SECONDS + 120
             while run.get("status") in ("READY", "RUNNING") and time.monotonic() < deadline:
-                run = _call(client, "GET", f"/actor-runs/{run['id']}", params={"waitForFinish": 60})
+                run = _call(client, "GET", f"/actor-runs/{run['id']}", params={"waitForFinish": WAIT_SECONDS})
             items = _rows(client, run["defaultDatasetId"])
             log = str(_call(client, "GET", f"/actor-runs/{run['id']}/log"))
         except (PermissionError, httpx.HTTPError, KeyError, ValueError) as exc:
