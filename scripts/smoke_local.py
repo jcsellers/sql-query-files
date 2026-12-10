@@ -37,6 +37,13 @@ async def fake_download(_client: Any, url: str, dest: Path, _max: int, _sleep: A
     )
 
 
+async def fake_api_download(
+    client: Any, url: str, dest: Path, max_bytes: int, _token: Any, sleep: Any
+) -> Download:
+    """The prefill reads the sample from the public samples store through Apify's API."""
+    return await fake_download(client, url, dest, max_bytes, sleep)
+
+
 def dataset() -> list[dict[str, Any]]:
     folder = STORAGE / "datasets" / "default"
     return [json.loads(p.read_text()) for p in sorted(folder.glob("*")) if not p.name.startswith("__")]
@@ -50,6 +57,7 @@ async def one(run_input: dict[str, Any]) -> tuple[list[dict[str, Any]], dict[str
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(run_input))
     entry_point.download = fake_download  # type: ignore[assignment]
+    entry_point.apify_download = fake_api_download  # type: ignore[assignment]
     entry_point.robots_for = fake_robots  # type: ignore[assignment]
     try:
         await entry_point.main()

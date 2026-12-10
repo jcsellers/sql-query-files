@@ -24,6 +24,7 @@ def test_input_defaults_match_the_code() -> None:
 
 def test_the_prefill_is_a_valid_input() -> None:
     prefill = {k: v["prefill"] for k, v in INPUT["properties"].items() if "prefill" in v}
+    assert "jcsellers" not in str(prefill)  # sample files come from the public samples store
     params = parse_input(prefill)
     assert params.files and params.query
 

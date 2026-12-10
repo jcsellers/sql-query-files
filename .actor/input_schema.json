@@ -9,7 +9,7 @@
       "description": "Links to the data files to query: CSV or TSV, JSON or JSON Lines, Parquet, or Excel (.xlsx). Gzipped CSV and JSON work too. Each file becomes a table: t1, t2, ... in this order, plus a name from the file name (sales.csv is also `sales`). The first table is also `data`. Each sheet of a workbook is its own table.",
       "editor": "stringList",
       "prefill": [
-        "https://raw.githubusercontent.com/jcsellers/sql-query-files/main/samples/orders.csv"
+        "https://api.apify.com/v2/key-value-stores/fabricable_steel~storewatch-samples/records/orders.csv"
       ]
     },
     "datasets": {

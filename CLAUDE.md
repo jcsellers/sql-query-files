@@ -107,8 +107,10 @@ point on local storage.
 - `operations.py`: merge and dedupe, built from checked and quoted column names.
 - `run.py`: input, orchestration and billing, platform-free and fully tested.
 - `main.py`: thin Apify SDK wiring.
-- `samples/orders.csv`: the input prefill reads it from this public repo, so
-  Apify's daily tester has a file. Keep the repo public, or move the prefill.
+- `samples/`: the input prefill and the Store examples read these files from the
+  account's public key-value store `storewatch-samples` (readable by name), so
+  example links never name the owner. `ops-publish-samples.yml` copies them
+  there on every change to `samples/`.
 
 ## Things a human reads: render them
 
