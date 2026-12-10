@@ -55,7 +55,7 @@
     "ignoreCase": {
       "title": "Ignore case and spaces in keys",
       "type": "boolean",
-      "description": "Dedupe only: ANN@x.com and ' ann@x.com' count as the same key.",
+      "description": "Dedupe only: `ANN@x.com` and `' ann@x.com'` count as the same key.",
       "default": false
     },
     "keep": {

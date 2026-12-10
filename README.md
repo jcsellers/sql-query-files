@@ -9,13 +9,6 @@ answer**: a few exact rows instead of the whole file.
 > **1,000 queries** a month with this Actor, and anything that fails or is
 > refused is never charged.
 
-> **Compliance-friendly by design.** Files on websites are read only where the
-> site's robots.txt allows any bot, under the actor's own name: no proxies, no
-> logins, no CAPTCHA solving, no stealth. Your SQL runs in a locked database
-> that cannot open any other file or reach the network. Anything that refuses
-> it is reported and never charged. The *Data access policy* further down this
-> page is written for legal and procurement reviews.
-
 - **Merge and dedupe without code:** combine the runs of a scraper into one
   list, stack exports whose columns differ (a column one source lacks is left
   empty), and keep the first row for each email, URL or ID. Optional: ignore
