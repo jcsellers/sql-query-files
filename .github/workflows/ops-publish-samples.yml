@@ -30,6 +30,9 @@ jobs:
           api=https://api.apify.com/v2
           auth="Authorization: Bearer $APIFY_TOKEN"
           store=$(curl -fsS -X POST -H "$auth" "$api/key-value-stores?name=storewatch-samples" | jq -r .data.id)
+          # Readable by anyone who knows its name, like the hiring index: buyers' runs read it.
+          curl -fsS -X PUT -H "$auth" -H "Content-Type: application/json" \
+            -d '{"generalAccess": "ANYONE_WITH_NAME_CAN_READ"}' "$api/key-value-stores/$store" >/dev/null
           for f in samples/*; do
             name=$(basename "$f")
             type=$(file --brief --mime-type "$f")
