@@ -1,0 +1,39 @@
+name: ops-publish-samples
+
+# The input prefill and the Store examples read the files in samples/ from the
+# account's public key-value store "storewatch-samples", so example links name
+# the Store account and nothing else. This copies samples/ there whenever it
+# changes. The store is named, so it is kept until deleted.
+on:
+  push:
+    branches: [main]
+    paths: ["samples/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - env:
+          APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
+        run: |
+          set -euo pipefail
+          api=https://api.apify.com/v2
+          auth="Authorization: Bearer $APIFY_TOKEN"
+          store=$(curl -fsS -X POST -H "$auth" "$api/key-value-stores?name=storewatch-samples" | jq -r .data.id)
+          for f in samples/*; do
+            name=$(basename "$f")
+            type=$(file --brief --mime-type "$f")
+            curl -fsS -X PUT -H "$auth" -H "Content-Type: $type" --data-binary @"$f" \
+              "$api/key-value-stores/$store/records/$name" >/dev/null
+            echo "published $name ($type): https://api.apify.com/v2/key-value-stores/fabricable_steel~storewatch-samples/records/$name"
+          done
