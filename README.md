@@ -4,6 +4,11 @@ pick the sources and the column that makes two rows the same (an email, a URL,
 a product ID), and every row comes back once. With SQL you get back **only the
 answer**: a few exact rows instead of the whole file.
 
+> **Try it free:** press **Start**: the example input returns real results in
+> under 10 seconds. Apify's free plan ($5 of usage a month) covers about
+> **1,000 queries** a month with this Actor, and anything that fails or is
+> refused is never charged.
+
 > **Compliance-friendly by design.** Files on websites are read only where the
 > site's robots.txt allows any bot, under the actor's own name: no proxies, no
 > logins, no CAPTCHA solving, no stealth. Your SQL runs in a locked database
@@ -275,5 +280,5 @@ webhook to your own system), or download the dataset as CSV, Excel or JSON.
 libraries, or as a tool from Apify's MCP server, so agents in Claude, Cursor
 and other MCP clients can call it directly.
 
-**Is there a free way to try it?** Apify's free plan includes monthly usage
-credit, which covers a good-sized trial run of this actor.
+**Is there a free way to try it?** Yes: Apify's free plan ($5 of usage a
+month) covers about 1,000 queries a month with this Actor.
