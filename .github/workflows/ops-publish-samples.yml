@@ -40,3 +40,17 @@ jobs:
               "$api/key-value-stores/$store/records/$name" >/dev/null
             echo "published $name ($type): https://api.apify.com/v2/key-value-stores/fabricable_steel~storewatch-samples/records/$name"
           done
+          # Saved tasks (the Store examples) written before the samples moved here
+          # still link to this repo's raw files; point them at the store.
+          kv="https://api.apify.com/v2/key-value-stores/fabricable_steel~storewatch-samples/records/"
+          old="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main/samples/"
+          actor="${GITHUB_REPOSITORY#*/}"
+          for task in $(curl -fsS -H "$auth" "$api/actor-tasks?limit=1000" \
+              | jq -r --arg a "$actor" '.data.items[] | select(.actName == $a) | .id'); do
+            input=$(curl -fsS -H "$auth" "$api/actor-tasks/$task/input")
+            if [[ "$input" == *"$old"* ]]; then
+              curl -fsS -X PUT -H "$auth" -H "Content-Type: application/json" \
+                --data-binary "${input//"$old"/"$kv"}" "$api/actor-tasks/$task/input" >/dev/null
+              echo "task $task now reads the samples store"
+            fi
+          done
