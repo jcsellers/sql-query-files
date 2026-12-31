@@ -1,11 +1,11 @@
 name: ops-store-test
 
-# Daily: run the published Actor on Apify with its default input under limited
+# Weekly: run the published Actor on Apify with its default input under limited
 # permissions, the way Apify's own tester does, and alert before Apify labels it
 # Under maintenance. One open issue labelled store-test while it fails.
 on:
   schedule:
-    - cron: "47 14 * * *"
+    - cron: "47 23 * * 0"  # Sundays 23:47 UTC, evening in US Eastern
   workflow_dispatch:
 
 permissions:

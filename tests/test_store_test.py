@@ -1,4 +1,4 @@
-"""The daily platform test must go red on each failure it exists to catch."""
+"""The weekly platform test must go red on each failure it exists to catch."""
 
 from __future__ import annotations
 

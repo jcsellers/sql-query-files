@@ -1,4 +1,4 @@
-"""Daily end-to-end test of the published Actor on Apify, as Apify's own tester runs it.
+"""Weekly end-to-end test of the published Actor on Apify, as Apify's own tester runs it.
 
 Apify's automated test runs each Store Actor daily with the input schema's
 prefill and labels it Under maintenance after repeated failures. This runs the published build the same way,
@@ -127,7 +127,7 @@ def main() -> int:
         return 0
     if not token:
         if os.environ.get("GITHUB_ACTIONS") == "true":
-            # In CI a missing secret means the daily check silently tests nothing: say so.
+            # In CI a missing secret means this check silently tests nothing: say so.
             args.report.write_text(
                 "Store test cannot run: the APIFY_TOKEN repository secret is missing, so nothing "
                 "checks that the published Actor still passes Apify's daily test.\n\n"
